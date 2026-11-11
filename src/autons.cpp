@@ -377,10 +377,11 @@ void measure_offsets() {
 // Make your own autonomous functions here!
 
 // ---------- Start mode ----------
-const bool START_AT_GOAL = true;   // true = begin at the goal scoring the preload, false = full routine from the toggle
+const bool START_AT_GOAL = false;  // true = begin at the goal scoring the preload,
+                                   // false = full routine from the toggle
 
 // ---------- Tuning values ----------
-// Start (commented out for now)
+// Start (toggle start)
 const double PIN_OFF_WALL_IN = 3;
 const double RETURN_TO_TOGGLE_IN = 2;
 const double TOGGLE_OUT_IN = 4;
@@ -397,55 +398,72 @@ const double CLEAR_GOAL_IN = 19;
 const double GOAL_HEADING_DEG = -90;   // heading at the goal
 
 // Second pin
-const double PIN2_TURN_DEG = -134;
-const double PIN2_REVERSE_IN = 26.5;
-const double PIN2_SLOW_LAST_IN = 12;
+const double PIN2_TURN_DEG = -132.5;
+const double PIN2_REVERSE_IN = 29;
+const double PIN2_SLOW_LAST_IN = 11;
 const int    PIN2_SLOW_SPEED = 15;
 const int    PIN2_SETTLE_MS = 5;
-const double PIN2_RETURN_EXTRA_IN = 2;
+const double PIN2_RETURN_EXTRA_IN = 0;
 const double PIN2_SCORE_LIFT = 900;
 const double PIN2_LIFT_START_BEFORE_END_IN = 6;
 const double PIN2_BACK_EXTRA_IN = 2;
 const double PIN2_SCOOT_IN = 1;
 const double PIN2_CLEAR_IN = 11;
-const double PIN2_END_BACK1_IN = 16;
-const double PIN2_END_BACK2_IN = 18;
+const double PIN2_END_BACK1_IN = 11;
+const double PIN2_END_BACK2_IN = 18.5;
 
 // Third pin
-const double PIN3_TURN_DEG = -140;     // 50 degrees left of the -90 the swing ends at
+const double PIN3_TURN_DEG = -135;           // heading toward the third pin
+const double PIN3_REVERSE_IN = 8;            // reverse to the pin
+const int    PIN3_FAST_SPEED = 70;           // first part of the reverse
+const double PIN3_SLOW_LAST_IN = 5;          // slow zone length
+const int    PIN3_SLOW_SPEED = 20;           // speed in the slow zone
+const double PIN3_FWD_IN = 30;               // forward after grabbing, while the lift rises
+const double PIN3_SCORE_LIFT = 1100;
+const double PIN3_LEFT_TURN_DEG = 55;        // left turn toward the goal
+const double PIN3_BACK_IN = 9;               // reverse to the goal
+const double PIN3_END_FWD_IN = 5;            // forward after releasing
+const double PIN3_END_RIGHT_TURN_DEG = 150;  // right turn on the way out
 
-void CloseSideAuton() {
-  // ===== START: robot backed into the goal, aligned, pin in the claw, lift at rest =====
-  chassis.drive_angle_set(GOAL_HEADING_DEG * 1_deg);   // heading at the goal is -90
-  lift_set(LIFT_UP_SMALL);                             // lift up, as it is after the back-in
-  claw_vert.set(VERT_OUT);                             // vert out, as it is after the approach
-  chassis.pid_drive_set(GOAL_START_FWD_IN * 1_in, 85, true);   // forward 1 in before anything else
-  chassis.pid_wait();
+static void CloseSideRoutine(int toggle_count) {
+  if (START_AT_GOAL) {
+    // ===== START: robot backed into the goal, aligned, pin in the claw, lift at rest =====
+    chassis.drive_angle_set(GOAL_HEADING_DEG * 1_deg);   // heading at the goal is -90
+    lift_set(LIFT_UP_SMALL);                             // lift up, as it is after the back-in
+    claw_vert.set(VERT_OUT);                             // vert out, as it is after the approach
+    chassis.pid_drive_set(GOAL_START_FWD_IN * 1_in, 85, true);   // forward 1 in before anything else
+    chassis.pid_wait();
+  } else {
+    // ===== 1. Pull the pin off the wall, raise the lift, return to the toggle =====
+    chassis.pid_drive_set(PIN_OFF_WALL_IN * 1_in, 85, true);
+    chassis.pid_wait();
+    lift_set(LIFT_UP_SMALL);
+    lift_wait(300, 800);
+    chassis.pid_drive_set(-RETURN_TO_TOGGLE_IN * 1_in, 85, true);
+    chassis.pid_wait();
 
-  // ===== 1. Pull the pin off the wall, raise the lift, return to the toggle (commented out) =====
-  // chassis.pid_drive_set(PIN_OFF_WALL_IN * 1_in, 85, true);
-  // chassis.pid_wait();
-  // lift_set(LIFT_UP_SMALL);
-  // lift_wait(300, 800);
-  // chassis.pid_drive_set(-RETURN_TO_TOGGLE_IN * 1_in, 85, true);
-  // chassis.pid_wait();
+    // ===== 2. Toggles (red: twice, blue: once) =====
+    for (int i = 0; i < toggle_count; i++) {
+      chassis.pid_drive_set(TOGGLE_OUT_IN * 1_in, 80, true);
+      chassis.pid_wait();
+      chassis.pid_drive_set(-TOGGLE_BACK_IN * 1_in, 110, false);
+      chassis.pid_wait();
+    }
+    // Skipped toggles would have backed up 3 in each, so back up that distance to end in the same spot
+    if (toggle_count < 2) {
+      chassis.pid_drive_set(-(2 - toggle_count) * (TOGGLE_BACK_IN - TOGGLE_OUT_IN) * 1_in, 110, true);
+      chassis.pid_wait();
+    }
 
-  // ===== 2. Toggles, twice (commented out) =====
-  // for (int i = 0; i < 2; i++) {
-  //   chassis.pid_drive_set(TOGGLE_OUT_IN * 1_in, 80, true);
-  //   chassis.pid_wait();
-  //   chassis.pid_drive_set(-TOGGLE_BACK_IN * 1_in, 110, false);
-  //   chassis.pid_wait();
-  // }
-
-  // ===== 3a. Approach the goal (commented out) =====
-  // claw_vert.set(VERT_OUT);
-  // chassis.pid_drive_set(SCORE_FWD_IN * 1_in, 95, true);
-  // chassis.pid_wait_quick_chain();
-  // chassis.pid_swing_set(ez::RIGHT_SWING, -90_deg, 90);
-  // chassis.pid_wait();
-  // chassis.pid_drive_set(-SCORE_BACK_IN * 1_in, 95, true);
-  // chassis.pid_wait();
+    // ===== 3a. Approach the goal =====
+    claw_vert.set(VERT_OUT);
+    chassis.pid_drive_set(SCORE_FWD_IN * 1_in, 95, true);
+    chassis.pid_wait_quick_chain();
+    chassis.pid_swing_set(ez::RIGHT_SWING, -90_deg, 90);
+    chassis.pid_wait();
+    chassis.pid_drive_set(-SCORE_BACK_IN * 1_in, 95, true);
+    chassis.pid_wait();
+  }
 
   // ===== 3b. Score the preload =====
   lift_wait(LIFT_UP_TOL, LIFT_UP_TIMEOUT_MS);   // lift (nearly) fully up
@@ -492,7 +510,7 @@ void CloseSideAuton() {
   chassis.pid_wait();
   lift_set(LIFT_FLOOR);                     // lift back to rest after driving away
 
-  // ===== 6. Finish =====
+    // ===== 6. Finish =====
   chassis.pid_turn_set(-45_deg, 90);        // right 45
   chassis.pid_wait();
   chassis.pid_drive_set(-PIN2_END_BACK1_IN * 1_in, 110, true);
@@ -500,19 +518,42 @@ void CloseSideAuton() {
   lift_set(LIFT_FLOOR);                     // lift at rest before the swing turn
   chassis.pid_swing_set(ez::LEFT_SWING, -90_deg, 90);   // left 45 in a swing turn
   chassis.pid_wait();
+
+  /*
   chassis.pid_drive_set(-PIN2_END_BACK2_IN * 1_in, 80, true);
   chassis.pid_wait();
 
-  // ===== 7. Grab the third pin =====
-  chassis.pid_turn_set(PIN3_TURN_DEG * 1_deg, 90);   // 50 degrees left, ready for the third pin
+  // ===== 7. Grab the third pin, score it, and turn away =====
+  chassis.pid_turn_set(PIN3_TURN_DEG * 1_deg, 90);   // toward the third pin
   chassis.pid_wait();
-  chassis.pid_drive_set(-PIN2_REVERSE_IN * 1_in, 110, true);   // same distance as the second pin
-  chassis.pid_wait_until(-(PIN2_REVERSE_IN - PIN2_SLOW_LAST_IN) * 1_in);
-  chassis.pid_speed_max_set(PIN2_SLOW_SPEED);   // slow for the last stretch to pick it up smoothly
+  chassis.pid_drive_set(-PIN3_REVERSE_IN * 1_in, PIN3_FAST_SPEED, true);
+  chassis.pid_wait_until(-(PIN3_REVERSE_IN - PIN3_SLOW_LAST_IN) * 1_in);
+  chassis.pid_speed_max_set(PIN3_SLOW_SPEED);
   chassis.pid_wait();
   claw.set(CLAW_CLOSED);
-  pros::delay(150);                         // let the claw close
-  lift_set(LIFT_PICKUP_CLEAR);              // up a bit so the pin doesn't drag
-  pros::delay(PIN2_SETTLE_MS);              // let the pin adjust
+  pros::delay(150);
+  lift_set(LIFT_PICKUP_CLEAR);
+  pros::delay(PIN2_SETTLE_MS);
+
+  lift_set(PIN3_SCORE_LIFT);
+  chassis.pid_drive_set(PIN3_FWD_IN * 1_in, 110, true);
+  chassis.pid_wait();
+  chassis.pid_turn_set((PIN3_TURN_DEG - PIN3_LEFT_TURN_DEG) * 1_deg, 90);
+  chassis.pid_wait();
+  chassis.pid_drive_set(-PIN3_BACK_IN * 1_in, 95, true);
+  chassis.pid_wait();
+
+  lift_set(LIFT_FLOOR);
+  lift_wait(40, 800);
+  claw.set(CLAW_OPEN);
+  lift_set(LIFT_FLOOR);
+  chassis.pid_drive_set(PIN3_END_FWD_IN * 1_in, 110, true);
+  chassis.pid_wait_quick_chain();
+  chassis.pid_turn_set((PIN3_TURN_DEG - PIN3_LEFT_TURN_DEG + PIN3_END_RIGHT_TURN_DEG) * 1_deg, 90);
+  chassis.pid_wait();
+  */
 }
+
+void RedCloseSideAuton()  { CloseSideRoutine(2); }   // red alliance, toggles twice
+void BlueCloseSideAuton() { CloseSideRoutine(1); }   // blue alliance, toggles once
 
