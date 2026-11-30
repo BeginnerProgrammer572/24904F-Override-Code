@@ -393,21 +393,21 @@ const double SCORE_BACK_IN = 15;
 const double GOAL_START_FWD_IN = 1;    // forward drive before anything else when starting at the goal
 const double LIFT_UP_TOL = 60;         // how close to "fully up" before lowering
 const int    LIFT_UP_TIMEOUT_MS = 600; // max wait before lowering anyway
-const double SCOOT_IN = 1.5;
-const double CLEAR_GOAL_IN = 19;
+const double SCOOT_IN = 2.5;
+const double CLEAR_GOAL_IN = 17;
 const double GOAL_HEADING_DEG = -90;   // heading at the goal
 
 // Second pin
-const double PIN2_TURN_DEG = -132.5;
-const double PIN2_REVERSE_IN = 29;
-const double PIN2_SLOW_LAST_IN = 11;
+const double PIN2_TURN_DEG = -134;
+const double PIN2_REVERSE_IN = 27;
+const double PIN2_SLOW_LAST_IN = 10;
 const int    PIN2_SLOW_SPEED = 15;
 const int    PIN2_SETTLE_MS = 5;
 const double PIN2_RETURN_EXTRA_IN = 0;
 const double PIN2_SCORE_LIFT = 900;
 const double PIN2_LIFT_START_BEFORE_END_IN = 6;
 const double PIN2_BACK_EXTRA_IN = 2;
-const double PIN2_SCOOT_IN = 1;
+const double PIN2_SCOOT_IN = 3;
 const double PIN2_CLEAR_IN = 11;
 const double PIN2_END_BACK1_IN = 11;
 const double PIN2_END_BACK2_IN = 18.5;
