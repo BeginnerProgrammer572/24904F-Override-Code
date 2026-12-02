@@ -427,6 +427,11 @@ const double PIN3_END_FWD_IN = 5;            // forward after releasing
 const double PIN3_END_RIGHT_TURN_DEG = 150;  // right turn on the way out
 
 // Skills Park
+const int    SKILLS_DRIVE_SPEED = 110;
+const int    SKILLS_TURN_SPEED = 90;
+const double SKILLS_FWD_IN = 8;
+const double SKILLS_LEFT_TURN_DEG = 90;
+const double SKILLS_REVERSE_IN = 12;
 
 
 static void CloseSideRoutine(bool skills_ending = false) {
@@ -509,7 +514,18 @@ static void CloseSideRoutine(bool skills_ending = false) {
   chassis.pid_wait();
   lift_set(LIFT_FLOOR);                     // lift back to rest after driving away
 
-    // ===== 6. Finish =====
+  // ===== Skills ending (replaces sections 6-7): forward, left 90, reverse to park =====
+  if (skills_ending) {
+    chassis.pid_drive_set(SKILLS_FWD_IN * 1_in, SKILLS_DRIVE_SPEED, true);
+    chassis.pid_wait();
+    chassis.pid_turn_set((GOAL_HEADING_DEG - SKILLS_LEFT_TURN_DEG) * 1_deg, SKILLS_TURN_SPEED);   // left 90 = -180 absolute
+    chassis.pid_wait();
+    chassis.pid_drive_set(-SKILLS_REVERSE_IN * 1_in, SKILLS_DRIVE_SPEED, true);
+    chassis.pid_wait();
+    return;
+  }
+
+  // ===== 6. Finish =====
   chassis.pid_turn_set(-45_deg, 90);        // right 45
   chassis.pid_wait();
   chassis.pid_drive_set(-PIN2_END_BACK1_IN * 1_in, 110, true);
@@ -554,7 +570,5 @@ static void CloseSideRoutine(bool skills_ending = false) {
 }
 
 
-
 void CloseSideAuton()  { CloseSideRoutine(); }   // close quadrant, toggles twice
 void SkillsAuton()     { CloseSideRoutine(true); }  //28 point skills auton
-
