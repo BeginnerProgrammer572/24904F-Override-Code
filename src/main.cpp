@@ -63,8 +63,8 @@ void initialize() {
 
   // Autonomous Selector using LLEMU
   ez::as::auton_selector.autons_add({
-      {"RedCloseSideAuton\n\nStarting Position: toggle", RedCloseSideAuton},
-      {"BlueCloseSideAuton\n\nStarting Position: toggle", BlueCloseSideAuton},
+      {"CloseSideAuton\n\nStarting Position: toggle", CloseSideAuton},
+      {"SkillsAuton\n\nStarting Position: toggle", SkillsAuton},
       {"Drive and Turn\n\nDrive forward, turn, come back", drive_and_turn},
       {"Drive and Turn\n\nSlow down during drive", wait_until_change_speed},
       {"Swing Turn\n\nSwing in an 'S' curve", swing_example},

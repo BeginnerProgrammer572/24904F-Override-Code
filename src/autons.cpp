@@ -388,6 +388,7 @@ const double TOGGLE_OUT_IN = 4;
 const double TOGGLE_BACK_IN = 7;
 const double SCORE_FWD_IN = 6;
 const double SCORE_BACK_IN = 15;
+const int    TOGGLE_COUNT = 2; //toggles before scoring, same for red and blue.
 
 // Preload score
 const double GOAL_START_FWD_IN = 1;    // forward drive before anything else when starting at the goal
@@ -425,7 +426,10 @@ const double PIN3_BACK_IN = 9;               // reverse to the goal
 const double PIN3_END_FWD_IN = 5;            // forward after releasing
 const double PIN3_END_RIGHT_TURN_DEG = 150;  // right turn on the way out
 
-static void CloseSideRoutine(int toggle_count) {
+// Skills Park
+
+
+static void CloseSideRoutine(bool skills_ending = false) {
   if (START_AT_GOAL) {
     // ===== START: robot backed into the goal, aligned, pin in the claw, lift at rest =====
     chassis.drive_angle_set(GOAL_HEADING_DEG * 1_deg);   // heading at the goal is -90
@@ -442,16 +446,11 @@ static void CloseSideRoutine(int toggle_count) {
     chassis.pid_drive_set(-RETURN_TO_TOGGLE_IN * 1_in, 85, true);
     chassis.pid_wait();
 
-    // ===== 2. Toggles (red: twice, blue: once) =====
-    for (int i = 0; i < toggle_count; i++) {
+    // ===== 2. Toggles (twice, red or blue) =====
+    for (int i = 0; i < TOGGLE_COUNT; i++) {
       chassis.pid_drive_set(TOGGLE_OUT_IN * 1_in, 80, true);
       chassis.pid_wait();
       chassis.pid_drive_set(-TOGGLE_BACK_IN * 1_in, 110, false);
-      chassis.pid_wait();
-    }
-    // Skipped toggles would have backed up 3 in each, so back up that distance to end in the same spot
-    if (toggle_count < 2) {
-      chassis.pid_drive_set(-(2 - toggle_count) * (TOGGLE_BACK_IN - TOGGLE_OUT_IN) * 1_in, 110, true);
       chassis.pid_wait();
     }
 
@@ -554,6 +553,8 @@ static void CloseSideRoutine(int toggle_count) {
   */
 }
 
-void RedCloseSideAuton()  { CloseSideRoutine(2); }   // red alliance, toggles twice
-void BlueCloseSideAuton() { CloseSideRoutine(1); }   // blue alliance, toggles once
+
+
+void CloseSideAuton()  { CloseSideRoutine(); }   // close quadrant, toggles twice
+void SkillsAuton()     { CloseSideRoutine(true); }  //28 point skills auton
 
