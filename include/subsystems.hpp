@@ -19,7 +19,8 @@ inline bool lift_manual = false; //true while a button is driving the lift
 
 //TODO: measure these in encoder degrees (step 8)
 inline const double LIFT_FLOOR = 0;
-inline const double LIFT_UP_SMALL = 600;
+inline const double LIFT_UP_SMALL = 700; //2nd pin
+inline const double LIFT_UP_MID = 1250; //2nd pin Pin3Auton
 inline const double LIFT_CEILING = 2480; //temporary, measure real value
 inline const double LIFT_CEILING_CLAW_OPEN = 360; //claw open AND vert in blocks at about 380
 
