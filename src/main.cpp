@@ -222,6 +222,15 @@ void ez_template_extras() {
       chassis.drive_brake_set(preference);
     }
 
+    // Re-zero the lift on the stoppers
+    if (master.get_digital_new_press(DIGITAL_UP)) {   // re-zero: only press with the lift resting on the stoppers
+    l_lift.tare_position();
+    r_lift.tare_position();
+    lift_set(LIFT_FLOOR);                            // PID target = new zero so the lift doesn't jump
+    master.rumble(".");                              // short buzz to confirm
+    return;
+    }
+
     // Allow PID Tuner to iterate
     chassis.pid_tuner_iterate();
   }
@@ -231,6 +240,41 @@ void ez_template_extras() {
     if (chassis.pid_tuner_enabled())
       chassis.pid_tuner_disable();
   }
+}
+
+// ---------- Temperatures and lift readout ----------
+// Hottest drivetrain motor, in Celsius.
+double dt_temp_max() {
+  double hottest = 0;
+  for (auto& m : chassis.left_motors)  hottest = std::max(hottest, m.get_temperature());
+  for (auto& m : chassis.right_motors) hottest = std::max(hottest, m.get_temperature());
+  return hottest;
+}
+
+// Brain: lift temps and each drivetrain motor's temp.
+void temps_brain() {
+  using ez::util::to_string_with_precision;
+  ez::screen_print("Lift T: L " + to_string_with_precision(l_lift.get_temperature(), 0) +
+                   "  R " + to_string_with_precision(r_lift.get_temperature(), 0), 4);
+  std::string left = "DT L:", right = "DT R:";
+  for (auto& m : chassis.left_motors)  left  += " " + to_string_with_precision(m.get_temperature(), 0);
+  for (auto& m : chassis.right_motors) right += " " + to_string_with_precision(m.get_temperature(), 0);
+  ez::screen_print(left, 5);
+  ez::screen_print(right, 6);
+}
+
+// Controller: one row per update, because the controller screen refreshes slowly.
+void controller_display() {
+  static uint32_t last = 0;
+  static int row = 0;
+  if (pros::millis() - last < 120) return;
+  last = pros::millis();
+  switch (row) {
+    case 0: master.print(0, 0, "Lift: %-8d", (int)lift_pos()); break;
+    case 1: master.print(1, 0, "LiftT: %d %d  ", (int)l_lift.get_temperature(), (int)r_lift.get_temperature()); break;
+    case 2: master.print(2, 0, "DT: %d    ", (int)dt_temp_max()); break;
+  }
+  row = (row + 1) % 3;
 }
 
 /**
@@ -250,6 +294,13 @@ void ez_template_extras() {
 void lift_control() {
   ez::screen_print("Lift: " + util::to_string_with_precision(lift_pos()), 3);
   static uint32_t still_since = 0;
+  if (master.get_digital_new_press(DIGITAL_UP)) {       // re-zero: only press with the lift resting on the stoppers
+    l_lift.tare_position();
+    r_lift.tare_position();
+    lift_set(LIFT_FLOOR);                               // PID target = new zero so the lift doesn't jump
+    master.rumble(".");                                 // short buzz to confirm
+    return;
+  }
   if (master.get_digital(DIGITAL_R2) && lift_pos() < LIFT_CEILING) {   // up, stops at the ceiling
     lift_manual = true;
     lift_move(120);                                     // ~90% speed
@@ -289,6 +340,8 @@ void opcontrol() {
     // chassis.opcontrol_arcade_flipped(ez::SINGLE);   // Flipped single arcade
 
     lift_control();
+    temps_brain();
+    controller_display();
     if (master.get_digital_new_press(DIGITAL_L1)) claw.set(CLAW_OPEN);        // L1 opens
     if (master.get_digital_new_press(DIGITAL_L2)) claw.set(CLAW_CLOSED);      // L2 closes
     if (master.get_digital_new_press(DIGITAL_Y)) claw_vert.set(VERT_OUT);     // Y releases
