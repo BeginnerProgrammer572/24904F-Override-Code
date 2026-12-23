@@ -19,3 +19,4 @@ void measure_offsets();
 void CloseSideAuton();
 void SkillsAuton();
 void Pin3Auton();
+void FrontToggleAuton();

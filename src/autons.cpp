@@ -400,8 +400,8 @@ const double GOAL_HEADING_DEG = -90;   // heading at the goal
 
 // Second pin
 const double PIN2_TURN_DEG_CLOSESIDEAAUTON = -134;  // CloseSideAuton and SkillsAuton
-const double PIN2_TURN_DEG = -133;                  // Pin3Auton
-const double PIN2_REVERSE_IN = 27;
+const double PIN2_TURN_DEG = -133.5;                  // Pin3Auton
+const double PIN2_REVERSE_IN = 26.5;
 const double PIN2_SLOW_LAST_IN = 9;
 const int    PIN2_SLOW_SPEED = 15;
 const int    PIN2_SETTLE_MS = 5;
@@ -421,16 +421,50 @@ const double SKILLS_LEFT_TURN_DEG = 90;
 const double SKILLS_REVERSE_IN = 12;
 
 // Pin3Auton: scoring the 2nd pin (new route)
-const double P3_PIN2_REVERSE1_IN = 14;        // reverse right after the claw closes
-const int    P3_PIN2_CLOSE_DELAY_MS = 10;     // wait before the lift starts moving
+const double P3_PIN2_REVERSE1_IN = 11.5;      // reverse right after the claw closes (3rd pin: reverse the same distance)
+const int    P3_PIN2_CLOSE_DELAY_MS = 12;     // wait before the turn
 const double P3_PIN2_RIGHT_TURN_DEG = 132;    // right turn while the lift rises
-const double P3_PIN2_REVERSE2_IN = 24;        // reverse into the goal
-const int    P3_PIN2_RELEASE_DELAY_MS = 50;   // wait after lowering, before the claw opens
+const double P3_PIN2_REVERSE2_IN = 28;        // reverse into the goal
+const double P3_PIN2_SCOOT_IN = 2.5;          // forward, away from goal
+const int    P3_PIN2_RELEASE_DELAY_MS = 20;   // extra wait after the lift is down, before the claw opens
 
 // Pin3Auton: 3rd pin pickup
-const double P3_PIN3_FWD_IN = 12;             // forward after releasing
-const double P3_PIN3_LEFT_TURN_DEG = -45;     // left turn into the 3rd pin
-const double P3_PIN3_REV1_IN = 12;            // forward into the 3rd pin
+const double P3_PIN3_FWD_IN = 18.25;             // forward after releasing
+const double P3_PIN3_LEFT_TURN_DEG = -45.25;     // left turn into the 3rd pin
+const double P3_PIN3_REV1_IN = 27.25;          // drive into the 3rd pin
+
+// Pin3Auton: scoring the 3rd pin (its own values, not shared with the 2nd pin)
+const double P3_PIN3_SCORE_RIGHT_TURN_DEG = 135;  // right turn after driving with the 3rd pin
+const double P3_PIN3_SCORE_REVERSE_IN = 24;       // reverse into the goal
+const double P3_PIN3_SCORE_SCOOT_IN = 2;          // forward, away from goal
+const int    P3_PIN3_SCORE_DELAY_MS = 40;         // wait after lowering the lift, before the claw opens
+const double P3_PIN3_EXIT_REVERSE_IN = 20;        // reverse after scoring
+const double P3_PIN3_EXIT_RIGHT_TURN_DEG = 90;    // right turn while the lift lowers
+
+// FrontToggleAuton: start facing forward, front side toggle, preload, then pins
+const int    FT_DRIVE_SPEED = 110;
+const int    FT_TURN_SPEED = 90;
+const double FT_REV1_IN = 4;            // reverse while the lift raises small
+const double FT_FWD1_IN = 6;            // forward while the lift goes to floor
+const int    FT_WAIT1_MS = 20;
+const double FT_REV2_IN = 6;            // reverse
+const double FT_REV3_IN = 5;            // reverse, chained into the right turn
+const double FT_RIGHT1_DEG = 90;
+const double FT_REV4_IN = 11.5;           // reverse
+const int    FT_WAIT2_MS = 20;          // after lowering the claw, before it opens
+const double FT_FWD2_IN = 12.5;           // forward, chained into the left turn
+const double FT_LEFT1_DEG = 46;
+const double FT_REV5_IN = 10;           // reverse into the pin
+const double FT_REV6_IN = 4;            // reverse, chained into the right turn
+const double FT_RIGHT2_DEG = 135;
+const double FT_REV7_IN = 12;           // reverse into the goal
+const double FT_FWD3_IN = 12;           // forward, chained into the left turn
+const double FT_LEFT2_DEG = 45;
+const double FT_REV8_IN = 4;            // reverse, chained into the right turn
+const double FT_RIGHT3_DEG = 135;
+const double FT_REV9_IN = 12;           // reverse into the goal
+const double FT_FWD4_IN = 12;           // forward, then turn left 90
+const double FT_LEFT3_DEG = 90;
 
 // ===== Sections 1-4 (shared by every auton): toggle, score the preload, grab the 2nd pin =====
 // pin2_turn_deg is the heading turned to before grabbing the 2nd pin.
@@ -540,9 +574,10 @@ static void CloseSideRoutine(bool skills_ending = false) {
   chassis.pid_wait();
 }
 
-// ===== Pin3Auton section A: score the 2nd pin (new route), then pick up the 3rd pin =====
+// ===== Pin3Auton section A: score the 2nd pin, pick up the 3rd pin, score the 3rd pin =====
 // Starts with the claw closed on the 2nd pin, facing PIN2_TURN_DEG.
 static void Pin3ScorePin2() {
+  // Score the 2nd pin
   lift_set(LIFT_UP_MID);                                            // lift rises while reversing and turning right
   pros::delay(5);
   chassis.pid_drive_set(-P3_PIN2_REVERSE1_IN * 1_in, 110, true);    // reverse right after the claw closes
@@ -552,7 +587,9 @@ static void Pin3ScorePin2() {
   chassis.pid_wait();
   chassis.pid_drive_set(-P3_PIN2_REVERSE2_IN * 1_in, 95, true);     // reverse into the goal
   chassis.pid_wait();
+  chassis.pid_drive_set(P3_PIN2_SCOOT_IN * 1_in, 110, true);        // away from goal
   lift_set(LIFT_FLOOR);
+  lift_wait(40, 800);                                               // wait until the lift is down (800 ms max)
   pros::delay(P3_PIN2_RELEASE_DELAY_MS);
   claw.set(CLAW_OPEN);                                              // release the pin
 
@@ -561,23 +598,104 @@ static void Pin3ScorePin2() {
   chassis.pid_wait_until((P3_PIN3_FWD_IN / 2) * 1_in);
   lift_set(LIFT_FLOOR);
   chassis.pid_wait();
+  pros::delay(30);
   chassis.pid_turn_set(P3_PIN3_LEFT_TURN_DEG * 1_deg, 90);          // left turn into the 3rd pin
   chassis.pid_wait();
-  chassis.pid_drive_set(-P3_PIN3_REV1_IN * 1_in, 110, true);         // forward into the 3rd pin
+  chassis.pid_drive_set(-P3_PIN3_REV1_IN * 1_in, 110, true);        // drive into the 3rd pin
   chassis.pid_wait();
   claw.set(CLAW_CLOSED);                                            // grab the 3rd pin
   pros::delay(5);
+
+  // Score the 3rd pin
   lift_set(LIFT_UP_MID);
-  // testing & tuning checkpoint
-  // Pin 3 score
+  pros::delay(5);
+  chassis.pid_drive_set(-P3_PIN2_REVERSE1_IN * 1_in, 110, true);    // reverse, same distance as pin 2
+  chassis.pid_wait();
+  pros::delay(P3_PIN2_CLOSE_DELAY_MS);
+  chassis.pid_turn_set((P3_PIN3_LEFT_TURN_DEG + P3_PIN3_SCORE_RIGHT_TURN_DEG) * 1_deg, 90);   // right 135
+  chassis.pid_wait();
+
+  chassis.pid_drive_set(-P3_PIN3_SCORE_REVERSE_IN * 1_in, 50, true);   // reverse into the goal
+  chassis.pid_wait();
+  chassis.pid_drive_set(P3_PIN3_SCORE_SCOOT_IN * 1_in, 110, true);     // forward away from goal
+  lift_set(LIFT_FLOOR);
+  lift_wait(40, 800);
+  pros::delay(P3_PIN3_SCORE_DELAY_MS);
+  claw.set(CLAW_OPEN);                                              // release the 3rd pin
+
+  // Exit: reverse, then turn right 90 while the lift lowers
+  lift_set(LIFT_FLOOR);
+  chassis.pid_wait();
+
 }
 
-// ===== Pin3Auton section B: pick up the 3rd pin (measurements still to be found) =====
+// ===== Pin3Auton section B: pick up the 3rd pin (not used, moved into section A) =====
 static void Pin3PickUp() {
 }
 
-// ===== Pin3Auton section C: score the 3rd pin (measurements still to be found) =====
+// ===== Pin3Auton section C: score the 3rd pin (not used, moved into section A) =====
 static void Pin3Score() {
+}
+
+// ===== FrontToggleAuton: drive, then chain straight into a turn to an absolute heading =====
+static void DriveThenTurn(double drive_in, double heading_deg) {
+  chassis.pid_drive_set(drive_in * 1_in, FT_DRIVE_SPEED, true);
+  chassis.pid_wait_quick_chain();
+  chassis.pid_turn_set(heading_deg * 1_deg, FT_TURN_SPEED);
+  chassis.pid_wait();
+}
+
+void FrontToggleAuton() {
+  double h = 0;                                   // running heading in degrees, robot starts facing forward
+
+  // ===== Toggle and score the preload =====
+  lift_set(LIFT_UP_SMALL);                        // lift raises while reversing
+  chassis.pid_drive_set(-FT_REV1_IN * 1_in, FT_DRIVE_SPEED, true);
+  chassis.pid_wait();
+  lift_set(LIFT_FLOOR);                           // lift lowers while driving forward
+  chassis.pid_drive_set(FT_FWD1_IN * 1_in, FT_DRIVE_SPEED, true);
+  chassis.pid_wait();
+  pros::delay(FT_WAIT1_MS);
+  chassis.pid_drive_set(-FT_REV2_IN * 1_in, FT_DRIVE_SPEED, true);   // reverse
+  chassis.pid_wait();
+  h += FT_RIGHT1_DEG;                             // turn right 90
+  DriveThenTurn(-FT_REV3_IN, h);                  // reverse 5, chained into the turn
+  chassis.pid_drive_set(-FT_REV4_IN * 1_in, FT_DRIVE_SPEED, true);   // reverse
+  chassis.pid_wait();
+  claw_vert.set(VERT_OUT);                        // lower the claw
+  pros::delay(FT_WAIT2_MS);
+  claw.set(CLAW_OPEN);                            // release the preload
+
+  // ===== Pin 2 =====
+  h -= FT_LEFT1_DEG;                              // turn left 46
+  DriveThenTurn(FT_FWD2_IN, h);                   // forward, chained into the turn
+  chassis.pid_drive_set(-FT_REV5_IN * 1_in, FT_DRIVE_SPEED, true);
+  chassis.pid_wait();
+  claw.set(CLAW_CLOSED);                          // grab the pin
+  lift_set(LIFT_UP_SMALL);
+  h += FT_RIGHT2_DEG;                             // turn right 135
+  DriveThenTurn(-FT_REV6_IN, h);                  // reverse 4, chained into the turn
+  chassis.pid_drive_set(-FT_REV7_IN * 1_in, FT_DRIVE_SPEED, true);
+  chassis.pid_wait();
+  lift_set(LIFT_FLOOR);
+  claw.set(CLAW_OPEN);                            // release the pin
+
+  // ===== Pin 3 =====
+  //h -= FT_LEFT2_DEG;                              // turn left 45
+  //DriveThenTurn(FT_FWD3_IN, h);                   // forward, chained into the turn
+  //claw.set(CLAW_CLOSED);                          // grab the pin
+  //lift_set(LIFT_UP_MID);
+  //h += FT_RIGHT3_DEG;                             // turn right 135
+  //DriveThenTurn(-FT_REV8_IN, h);                  // reverse 4, chained into the turn
+  //chassis.pid_drive_set(-FT_REV9_IN * 1_in, FT_DRIVE_SPEED, true);
+  //chassis.pid_wait();
+  //lift_set(LIFT_UP_SMALL);
+  //claw.set(CLAW_OPEN);                            // release the pin
+  //chassis.pid_drive_set(FT_FWD4_IN * 1_in, FT_DRIVE_SPEED, true);
+  //chassis.pid_wait();
+  //h -= FT_LEFT3_DEG;                              // turn left 90
+  //chassis.pid_turn_set(h * 1_deg, FT_TURN_SPEED);
+  //chassis.pid_wait();
 }
 
 void CloseSideAuton()  { CloseSideRoutine(); }   // close quadrant, toggles twice
